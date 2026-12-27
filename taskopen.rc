@@ -2,7 +2,8 @@
 #
 # Rules are tried in this order, and the first that fits an annotation is offered; `taskopen any`
 # offers every one that fits. labelregex is the whole label ("nb" in "nb: tw:docs/plan.md"), regex
-# the text after it, from its start. Quote "$FILE" and "$LAST_MATCH" in a command.
+# the text after it, from its start; (?i) takes capitals too. Quote "$FILE" and "$LAST_MATCH" in a
+# command.
 # Manual: man taskopenrc
 
 [General]
@@ -10,26 +11,26 @@ no_annotation_hook = ""
 
 [Actions]
 # nb: <notebook>:<note>   a note, in the terminal (a bare "nb:" is a request for one: see nbnotes)
-nb-folder.labelregex = "nb"
+nb-folder.labelregex = "(?i)nb"
 nb-folder.regex      = "[^\\s:]+:.+/$"
 nb-folder.command    = "nb ls \"$FILE\""
-nb.labelregex        = "nb"
+nb.labelregex        = "(?i)nb"
 nb.regex             = "[^\\s:]+:.+"
 nb.command           = "nb show \"$FILE\""
-nb-bare.labelregex   = "nb"
+nb-bare.labelregex   = "(?i)nb"
 nb-bare.regex        = "[^:]+$"
 nb-bare.command      = "nb show \"tasknotes:$FILE\""
-nb-edit.labelregex   = "nb"
+nb-edit.labelregex   = "(?i)nb"
 nb-edit.regex        = "[^\\s:]+:.*[^/]$"
 nb-edit.command      = "nb edit \"$FILE\""
 nb-edit.modes        = "any"
-nb-web.labelregex    = "nb"
+nb-web.labelregex    = "(?i)nb"
 nb-web.regex         = "[^\\s:]+:.+"
-nb-web.command       = "xdg-open \"http://localhost:5001/#$FILE\""
+nb-web.command       = "xdg-open \"http://localhost:5001/#$(python3 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1], safe=str()))' \"$FILE\")\""
 nb-web.modes         = "any"
 
 # ledger: <payee> <date>   the transaction hledger-add recorded
-ledger.labelregex = "ledger"
+ledger.labelregex = "(?i)ledger"
 ledger.command    = "ledger-show \"$FILE\""
 
 # url: https://...   or a web address anywhere in an annotation, labelled or not
@@ -39,7 +40,7 @@ www.regex   = "(?s)(?:.*?\\s)?(www\\.[^\\s<>\"]+)"
 www.command = "xdg-open \"https://$LAST_MATCH\""
 
 # file: <path>   says so when the file is gone; any other annotation that is a path must exist
-file.labelregex    = "file"
+file.labelregex    = "(?i)file"
 file.command       = "xdg-open \"$FILE\""
 path.regex         = "(?:~|\\.{0,2})/."
 path.command       = "xdg-open \"$FILE\""

@@ -169,6 +169,8 @@ def test_modes_are_honoured(box):
     ('nb: tasks:42', 'nb <show> <tasks:42>'),
     ('nb: tw:docs/', 'nb <ls> <tw:docs/>'),
     ('nb: order-the-tiles.md', 'nb <show> <tasknotes:order-the-tiles.md>'),
+    ('NB: tasks:42', 'nb <show> <tasks:42>'),
+    ('File: /nowhere/a.txt', 'xdg-open </nowhere/a.txt>'),
     ('nb:', None),
     ('nb: tw:', None),
     ('url: https://example.com/a?b=1&c=2', 'xdg-open <https://example.com/a?b=1&c=2>'),
@@ -197,6 +199,12 @@ def test_any_offers_the_alternatives(box):
     out = box.open('any', box.add('nb: tw:plan.md'), stdin='2\n').stdout
     assert 'nb <edit> <tw:plan.md>' in out
     assert 'nb-web' in out
+
+
+def test_nb_web_address_is_encoded(box):
+    u = box.add('nb: tw:a plan #2, 50% $(touch PWNED) é.md')
+    out = box.open('batch', '--include=nb-web', u, rules=RULES.read_text().replace('nb-web.modes         = "any"', '')).stdout
+    assert out == 'xdg-open <http://localhost:5001/#tw%3Aa%20plan%20%232%2C%2050%25%20%24%28touch%20PWNED%29%20%C3%A9.md>\n'
 
 
 @pytest.mark.skipif(not shutil.which('hledger'), reason='needs hledger')
