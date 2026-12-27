@@ -93,7 +93,7 @@ Taskwarrior even supports user-defined attributes (UDAs), which can for
 instance be used to link to an issue id of a bug tracker.
 It therefore appears natural to use taskopen also for defining actions
 on UDAs.
-In contrast to annotation filtering, thre is only a single regular
+In contrast to annotation filtering, there is only a single regular
 expression that is matched against the attribute\[cq]s value.
 .SS Actions
 .PP
@@ -123,6 +123,9 @@ the UUID of the task
 .TP
 \f[V]$ID\f[R]
 the running ID of the task
+.TP
+\f[V]$ENTRY\f[R]
+the entry date-time of the annotation
 .TP
 \f[V]$LAST_MATCH\f[R]
 the last sub-pattern of the regular expression used for filtering
@@ -418,7 +421,7 @@ Re-implementation of taskopen in nim.
 Release of taskopen 2.0.
 .SH CREDITS & COPYRIGHTS
 .PP
-Copyright (C) 2010 - 2022, J.
+Copyright (C) 2010 - 2025, J.
 Schlatow
 .PP
 Taskopen is distributed under the GNU General Public License.
@@ -433,15 +436,12 @@ contributors.
 .PP
 For more information regarding taskopen, see the following:
 .TP
-The official site at
-\f[I]<https://github.com/jschlatow/taskopen/>\f[R]
-.TP
-The official code repository at
-\f[I]<git://github.com/jschlatow/taskopen.git>\f[R]
+The official site and code repository at
+\f[I]<https://codeberg.org/jschlatow/taskopen/>\f[R]
 .TP
 The wiki at
-\f[I]<git://github.com/jschlatow/taskopen.git/wiki>\f[R]
+\f[I]<https://codeberg.org/jschlatow/taskopen/wiki>\f[R]
 .SH REPORTING BUGS
 .TP
 Bugs in taskopen may be reported to the issue-tracker at
-\f[I]<https://github.com/jschlatow/taskopen/issues>\f[R]
+\f[I]<https://codeberg.org/jschlatow/taskopen/issues>\f[R]
