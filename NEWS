@@ -1,6 +1,7 @@
 In this fork (linuxcaffe/taskopen), since 2.0.4
 
   - taskopen.rc: ready-made rules for nb:, ledger:, url: and file: annotations.
+  - taskopen-build: builds and installs into ~/.local/bin, without sudo.
   - scripts/ledger-show: the hledger transaction a "ledger:" annotation names.
   - Actions in the config file take priority over the built-in ones.
   - A labelregex matches the whole label; a regex matches from the start of the text.

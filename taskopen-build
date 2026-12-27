@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# taskopen-build: build taskopen from github.com/linuxcaffe/taskopen into ~/.local/bin (no sudo), with
+# ledger-show beside it, on Linux or Termux. Run it on each station, and again to update: it does nothing
+# when that commit is there. TASKOPEN_REF=branch|tag builds that, TASKOPEN_PREFIX=/somewhere puts it there.
+set -euo pipefail
+
+REPO=${TASKOPEN_REPO:-https://github.com/linuxcaffe/taskopen}
+REF=${TASKOPEN_REF:-master}
+PREFIX_DIR=${TASKOPEN_PREFIX:-$HOME/.local}
+
+main() {
+    local bin=$PREFIX_DIR/bin c missing=() work sha
+    for c in git make nim nimble; do command -v "$c" >/dev/null || missing+=("$c"); done
+    if (( ${#missing[@]} )); then
+        echo "Building taskopen needs: ${missing[*]}" >&2
+        if [[ ${PREFIX:-} == /data/data/com.termux* ]]; then echo "  pkg install git make nim" >&2
+        else echo "  nim and nimble: https://nim-lang.org/install.html; the rest from your package manager" >&2; fi
+        return 1
+    fi
+    sha=$(git ls-remote "$REPO" "$REF" | head -1 | cut -c1-7)
+    if [[ -n $sha && -x $bin/taskopen && $("$bin/taskopen" version </dev/null) == *"-g$sha"* ]]; then
+        echo "taskopen $sha is in $bin: nothing to do"
+        return 0
+    fi
+
+    work=$(mktemp -d "${TMPDIR:-/tmp}/taskopen-build.XXXXXX")
+    trap "rm -rf '$work'" EXIT
+    echo "Building taskopen ($REF)..."
+    # All of the history: the version comes from the tags
+    if ! { git -c advice.detachedHead=false clone -q --branch "$REF" "$REPO" "$work/src" &&
+           make -C "$work/src" PREFIX="$PREFIX_DIR" taskopen; } >"$work/log" 2>&1 </dev/null; then
+        tail -25 "$work/log" >&2
+        echo "taskopen-build: failed (last lines above)" >&2
+        return 1
+    fi
+    mkdir -p "$bin"
+    install -m 755 "$work/src/taskopen" "$work/src/scripts/ledger-show" "$bin/"
+    echo "taskopen $("$bin/taskopen" version </dev/null) is in $bin"
+}
+
+main "$@"

@@ -139,6 +139,15 @@ In `batch` mode, it executes the first applicable action for all annotations.
 
 # Installation
 
+## Without sudo: taskopen-build
+
+[taskopen-build](taskopen-build) builds this fork and puts `taskopen` and `ledger-show` in `~/.local/bin`. Run it again to update.
+It needs git, make and Nim (with nimble).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/linuxcaffe/taskopen/master/taskopen-build | bash
+```
+
 ## With Makefile
 
 From the command line, run the appropriate code for your OS:
