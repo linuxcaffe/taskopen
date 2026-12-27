@@ -11,6 +11,7 @@ import parsecfg
 import streams
 import regex
 import strutils
+import terminal
 import ./types
 import ./output
 
@@ -47,15 +48,19 @@ type
     unparsedOptions*: seq[string]
 
 proc findConfig*(): string =
-  ## find config file using $TASKOPENRC, $XDG_CONFIG_HOME/taskopen/taskopenrc, $HOME/.config/taskopen/taskopenrc or  ~/.taskopenrc
+  ## find config file using $TASKOPENRC, $XDG_CONFIG_HOME/taskopen/taskopenrc, $HOME/.config/taskopen/taskopenrc,
+  ## ~/.task/config/taskopen.rc or ~/.taskopenrc
 
   result = getHomeDir() / ".taskopenrc"
   if getEnv("TASKOPENRC") != "":
     result = getEnv("TASKOPENRC")
   else:
     let path = getConfigDir() / "taskopen" / "taskopenrc"
+    let fleet = getHomeDir() / ".task" / "config" / "taskopen.rc"
     if os.fileExists(path):
       result = path
+    elif os.fileExists(fleet):
+      result = fleet
 
 proc `[]=` (a: var Action, key, val: string) =
   case key
@@ -77,6 +82,9 @@ proc `[]=` (a: var Action, key, val: string) =
 
 proc parseFile(filepath: string, settings: var Settings) =
   var f = newFileStream(filepath, fmRead)
+  # the built-in actions, until the file configures them
+  let builtin = settings.validActions
+  settings.validActions.clear()
   if f != nil:
     var p: CfgParser
     var section: string
@@ -112,7 +120,8 @@ proc parseFile(filepath: string, settings: var Settings) =
             let actname  = e.key[m.group(0)]
             let actfield = e.key[m.group(1)]
             if not settings.validActions.hasKey(actname):
-              settings.validActions[actname] = Action(name: actname,
+              settings.validActions[actname] = if builtin.hasKey(actname): builtin[actname]
+                                               else: Action(name: actname,
                                                       target: "annotations",
                                                       modes: @["batch", "any", "normal"],
                                                       labelregex: ".*",
@@ -147,6 +156,11 @@ proc parseFile(filepath: string, settings: var Settings) =
     close(p)
   else:
     error.log("cannot open: ", filepath)
+
+  # Order is priority: the file's own actions come first, in the file's order
+  for name, act in builtin.pairs():
+    if not settings.validActions.hasKey(name):
+      settings.validActions[name] = act
 
 
 proc createConfig*(filepath: string, defaults = Settings()) =
@@ -212,7 +226,7 @@ proc parseConfig*(filepath: string): Settings =
     labelregex: ".*",
     regex: "^[\\.\\/~]+.*\\.(.*)",
     modes: @["batch", "any", "normal"],
-    command: OPEN & " $FILE")
+    command: OPEN & " \"$FILE\"")
   result.validActions["notes"] = Action(
     name: "notes",
     target: "annotations",
@@ -226,7 +240,7 @@ proc parseConfig*(filepath: string): Settings =
     labelregex: ".*",
     regex: "((?:www|http).*)",
     modes: @["batch", "any", "normal"],
-    command: OPEN & " $LAST_MATCH")
+    command: OPEN & " \"$LAST_MATCH\"")
 
   result.editor = EDITOR
   result.pathExt = PATH_EXT
@@ -237,6 +251,9 @@ proc parseConfig*(filepath: string): Settings =
   if filepath != "":
     if fileExists(filepath):
       parseFile(filepath, result)
+    elif not isatty(stdin):
+      # nobody to ask: go on with the defaults
+      info.log("Config file '", filepath, "' does not exist, using the defaults.")
     else:
       stdout.write("Config file '", filepath, "' does not exist, create it? [y/N]: ")
       let answer = readLine(stdin)

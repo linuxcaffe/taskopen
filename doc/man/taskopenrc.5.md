@@ -12,6 +12,8 @@ taskopenrc - Configuration file for the **taskopen**(1) command
 
 `~/$XDG_CONFIG_HOME/taskopen/taskopenrc`
 
+`~/.task/config/taskopen.rc`
+
 `$TASKOPENRC`
 
 `taskopen -c /path/to/taskopenrc`
@@ -19,7 +21,9 @@ taskopenrc - Configuration file for the **taskopen**(1) command
 # DESCRIPTION
 
 **taskopen** obtains its configuration data from a taskopenrc file from any of
-the locations above.
+the locations above. The first of these that exists is used: `$TASKOPENRC`,
+`$XDG_CONFIG_HOME/taskopen/taskopenrc` (by default under `~/.config`),
+`~/.task/config/taskopen.rc`, `~/.taskopenrc`.
 
 Since version 2.0, taskopen follows a `.ini`-style configuration syntax with
 sections, e.g.:
@@ -108,7 +112,17 @@ delete.filtercommand = "test ! -e $FILE"
 
 Note that taskopen is sensitive to the order in which the actions are specified.
 This order determines the priority with which taskopen tries to apply the actions.
-This priority can be changed by using the `--include` option.
+This priority can be changed by using the `--include` option. The built-in actions
+_files_, _notes_ and _url_ come after all the actions in the config file, unless
+the file configures them itself. An empty `modes` switches an action off, e.g.
+`notes.modes = ""`.
+
+A _labelregex_ must match the whole label: `call` doesn't match the label `callback`.
+A _regex_ must match from the start of the text, but not up to its end; add `$` for that,
+or begin with `.*?` to match anywhere.
+
+Commands are run by the shell, with the placeholders as environment variables. Quote
+them, as in `command = "xdg-open \"$FILE\""`, or a path with spaces falls apart.
 
 
 ## Section: CLI

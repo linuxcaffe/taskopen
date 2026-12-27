@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""ledger-show "PAYEE YYYY-MM-DD": the hledger transaction a "ledger:" annotation names.
+
+hledger-add dates the annotation the day the task was finished, and the transaction the day it was
+due, so without one on that very day this shows the payee's nearest within DAYS, and says so.
+"""
+import datetime
+import json
+import re
+import subprocess
+import sys
+
+DAYS = 31
+
+
+def journal_args():
+    """hledger-add's journal, when it has its own"""
+    r = subprocess.run(['task', 'rc.hooks=off', '_get', 'rc.hledger.journal'], capture_output=True, text=True)
+    path = r.stdout.strip()
+    return ['-f', path] if path else []
+
+
+def main():
+    text = ' '.join(sys.argv[1:]).strip()
+    m = re.match(r'(.+?)\s+(\d{4}-\d\d-\d\d)(\s+\(queued\b.*)?$', text)
+    if not m:
+        sys.exit(f'ledger-show: expected "payee YYYY-MM-DD", got: {text}')
+    payee, date = m[1], datetime.date.fromisoformat(m[2])
+    hledger = ['hledger', *journal_args(), 'print']
+    span = datetime.timedelta(days=DAYS)
+    r = subprocess.run([*hledger, '-O', 'json', '-b', str(date - span), '-e', str(date + span)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(r.stderr.strip())
+    found = [t for t in json.loads(r.stdout) if t['tdescription'].lower().startswith(payee.lower())]
+    if not found:
+        sys.exit(f'ledger-show: no transaction for "{payee}" within {DAYS} days of {date}'
+                 + (' (it was queued, perhaps never added)' if m[3] else ''))
+
+    def away(t):
+        return abs((datetime.date.fromisoformat(t['tdate']) - date).days)
+    near = min(map(away, found))
+    if near:
+        print(f'; none on {date}; the nearest for "{payee}":', flush=True)
+    for day in sorted({t['tdate'] for t in found if away(t) == near}):
+        desc = 'desc:^' + re.sub(r'([\\.^$*+?()\[\]{}|])', r'\\\1', payee)
+        subprocess.run([*hledger, f'date:{day}', desc], check=True)
+
+
+if __name__ == '__main__':
+    main()

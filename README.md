@@ -1,16 +1,49 @@
-About this fork
-This fork is on a mission; to liberate taskopen from the arbitrary constraint of acting _only_ on link-type annotations. The original script has many powerful features (see the excellent man pages) that could do amazing things for taskwarrior users *if* this limitation were removed. Unfortunately, the original author (the very talented ValiValpas) dug in his heels, and stopped short of making the power of taskopen available for non-link-type annotations.
+# taskopen (linuxcaffe's fork)
 
-In other words, taskopen can act on this annotation;
-<pre>
-thing: ~/path/to/thing.txt
-</pre>
-but is totally blind to this annotation;
-<pre>
-thing: this is a non-link type annotation
-</pre>
+**Act on a task's annotations from the terminal.** Taskopen is a small rule engine for
+[Taskwarrior](https://taskwarrior.org) 2.6: *if an annotation looks like this, run that*, with the task's
+details to hand. Opening links and files is only the rule set it starts with.
 
-I believe this limitation is arbitrary, unnecessary, and blocks 80% of the potential uses of this program. If you are a taskwarrior-using perl-programmer, please have a look at his issue (https://github.com/ValiValpas/taskopen/issues/24) and help me fix it.. becaus I couldn't perl my way out of a paper bag!
+    $ task 42 annotate -- nb: tw:docs/plan.md
+    $ taskopen 42                  # shows the note
+    $ taskopen any 42              # everything you can do with it: show, edit, open in nb-web
+
+It isn't limited to links. Any text can have a rule:
+
+    $ task 42 annotate -- call 555-0199 about the roof
+
+    [Actions]
+    call.regex   = "call (\\S+)"
+    call.command = "echo \"Dialling $LAST_MATCH\""
+
+## About this fork
+
+This fork was started to free taskopen from acting *only* on link-type annotations, a limit of the 1.x (Perl)
+versions. Johannes Schlatow's 2.0 rewrite in Nim removed it: labels, plain text and any other attribute of a
+task all work. **So that mission is accomplished, upstream**, and thanks are due.
+
+What the fork adds now is in [NEWS](NEWS): fixes, tests, and rules for the annotations our own tools write.
+Upstream lives at [codeberg.org/jschlatow/taskopen](https://codeberg.org/jschlatow/taskopen), and its changes are merged here.
+
+## The label rules: taskopen.rc
+
+[taskopen.rc](taskopen.rc) has a rule for each of these. Copy it to `~/.task/config/taskopen.rc` and change what you like.
+
+| Annotation | `taskopen ID` | also in `taskopen any ID` |
+|---|---|---|
+| `nb: notebook:note.md` | shows the [nb](https://github.com/xwmx/nb) note | edit it; open it in nb-web |
+| `nb: notebook:folder/` | lists the folder | open it in nb-web |
+| `ledger: Payee 2026-12-01` | shows the [hledger](https://hledger.org) transaction (see below) | |
+| `url: https://…`, or an address anywhere in the text | opens the browser | |
+| `file: /path/to/it` | opens the file | edit it in `$EDITOR` |
+| `~/a/path`, with any label or none | opens it, if it exists | edit it in `$EDITOR` |
+
+A transaction is often dated a few days from its annotation (due date, against the day the task was done), so
+`ledger:` shows the payee's nearest one within a month, and says when it isn't the same day.
+
+A rule needs its program: `nb`, `hledger`, `xdg-open`. The others work without it.
+
+**In [vit](https://github.com/linuxcaffe/vit)**, `map o=:!w taskopen %TASKUUID<Return>` in `vitrc` puts it on the `o` key.
 
 ----
 
@@ -26,7 +59,7 @@ If your are interested in more details, please have a look at the [wiki] or the 
 
 This tool is an enhancement to taskwarrior, i.e. it depends on the task binary. See http://www.taskwarrior.org
 
-Taskopen is implemented in nim (requires at least version 1.4). Taskopen also requires make, xdg-open, and when run on the Windows Subsystem for Linux, wslu.
+Taskopen is implemented in nim (requires at least version 1.4, with nimble, which fetches the regex package). Taskopen also requires make, xdg-open, and when run on the Windows Subsystem for Linux, wslu.
 
 The helper scripts are usually run by bash. Some of the scripts also depend on (g)awk.
 
@@ -113,7 +146,7 @@ From the command line, run the appropriate code for your OS:
 ### Linux
 
 ```bash
-git clone https://codeberg.org/jschlatow/taskopen.git
+git clone https://github.com/linuxcaffe/taskopen.git
 cd taskopen
 make PREFIX=/usr
 sudo make PREFIX=/usr install
@@ -122,7 +155,7 @@ sudo make PREFIX=/usr install
 ### Mac
 
 ```bash
-git clone https://codeberg.org/jschlatow/taskopen.git
+git clone https://github.com/linuxcaffe/taskopen.git
 cd taskopen
 make PREFIX=/usr/local
 sudo make PREFIX=/usr/local install
@@ -141,7 +174,7 @@ A default configuration file can be created with `taskopen --config ~/.config/ta
 In a Windows command prompt, enter
 
 ```
-git clone https://codeberg.org/jschlatow/taskopen.git
+git clone https://github.com/linuxcaffe/taskopen.git
 sudo apt install make
 sudo apt install nim
 sudo apt install wslu
@@ -173,6 +206,7 @@ Taskopen tries to find a configuration file at the following locations:
 * the path specified in `$TASKOPENRC` environment variable
 * `$XDG_CONFIG_HOME/taskopen/taskopenrc` if `$XDG_CONFIG_HOME` is set
 * `~/.config/taskopen/taskopenrc`
+* `~/.task/config/taskopen.rc`
 * `~/.taskopenrc`.
 
 Please also take a look at the manpage [taskopenrc(5)] for the config file syntax.
@@ -235,11 +269,9 @@ You can label your annotations by using the following syntax:
     $ task 1 annotate edit: /path/to/file.html
 
 When specifying an action, a label regex can be distinguish/filter annotations by their label.
-A configuration example is found in [examples/label_regex].
+[taskopen.rc](taskopen.rc) has examples. The label must match as a whole.
 
-[examples/label_regex]: ./examples/label_regex
-
-##Filter command hook
+## Filter command hook
 
 You can specify a filter command that will be executed after the regex matching to determine whether the action really applies to the annotion.
 A simple example is to check for file existence:
@@ -247,19 +279,19 @@ A simple example is to check for file existence:
 ```
 [Actions]
 files.regex = "^[\\.\\/~]+.*\\.(.*)"
-files.command = "$EDITOR $FILE"
-files.filtercommand = "test -e $FILE"
+files.command = "$EDITOR \"$FILE\""
+files.filtercommand = "test -e \"$FILE\""
 ```
 
 An override for all actions can also be provided at the command line.
 
-##Inline commands
+## Inline commands
 
 Similar to the filter command, the inline command can be used for adding information to the menu.
 For instance, to peek show the first five lines of each file with each menu entry, you can add the following to your config file:
 
 ```
-files.inlinecommand = "head -n5 $FILE"
+files.inlinecommand = "head -n5 \"$FILE\""
 ```
 
 An override for all actions can also be provided at the command line.

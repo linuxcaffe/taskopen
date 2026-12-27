@@ -1,0 +1,54 @@
+# taskopen.rc: what taskopen does with each kind of annotation
+#
+# Rules are tried in this order, and the first that fits an annotation is offered; `taskopen any`
+# offers every one that fits. labelregex is the whole label ("nb" in "nb: tw:docs/plan.md"), regex
+# the text after it, from its start. Quote "$FILE" and "$LAST_MATCH" in a command.
+# Manual: man taskopenrc
+
+[General]
+no_annotation_hook = ""
+
+[Actions]
+# nb: <notebook>:<note>   a note, in the terminal (a bare "nb:" is a request for one: see nbnotes)
+nb-folder.labelregex = "nb"
+nb-folder.regex      = "[^\\s:]+:.+/$"
+nb-folder.command    = "nb ls \"$FILE\""
+nb.labelregex        = "nb"
+nb.regex             = "[^\\s:]+:.+"
+nb.command           = "nb show \"$FILE\""
+nb-bare.labelregex   = "nb"
+nb-bare.regex        = "[^:]+$"
+nb-bare.command      = "nb show \"tasknotes:$FILE\""
+nb-edit.labelregex   = "nb"
+nb-edit.regex        = "[^\\s:]+:.*[^/]$"
+nb-edit.command      = "nb edit \"$FILE\""
+nb-edit.modes        = "any"
+nb-web.labelregex    = "nb"
+nb-web.regex         = "[^\\s:]+:.+"
+nb-web.command       = "xdg-open \"http://localhost:5001/#$FILE\""
+nb-web.modes         = "any"
+
+# ledger: <payee> <date>   the transaction hledger-add recorded
+ledger.labelregex = "ledger"
+ledger.command    = "ledger-show \"$FILE\""
+
+# url: https://...   or a web address anywhere in an annotation, labelled or not
+url.regex   = "(?s).*?(https?://[^\\s<>\"]+)"
+url.command = "xdg-open \"$LAST_MATCH\""
+www.regex   = "(?s)(?:.*?\\s)?(www\\.[^\\s<>\"]+)"
+www.command = "xdg-open \"https://$LAST_MATCH\""
+
+# file: <path>   says so when the file is gone; any other annotation that is a path must exist
+file.labelregex    = "file"
+file.command       = "xdg-open \"$FILE\""
+path.regex         = "(?:~|\\.{0,2})/."
+path.command       = "xdg-open \"$FILE\""
+path.filtercommand = "test -e \"$FILE\""
+file-edit.regex         = "(?:~|\\.{0,2})/."
+file-edit.command       = "$EDITOR \"$FILE\""
+file-edit.filtercommand = "test -f \"$FILE\""
+file-edit.modes         = "any"
+
+# taskopen's own rules, off: `path` replaces files, and annn and nbnotes look after notes
+files.modes = ""
+notes.modes = ""

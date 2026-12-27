@@ -12,6 +12,7 @@ import tables
 import strtabs
 import json
 import sugar
+import sequtils
 import algorithm
 
 import ./types
@@ -19,6 +20,14 @@ import ./config
 import ./output
 import ./exec
 import ./taskwarrior
+
+proc matchStart(text: string, pattern: Regex2, m: var RegexMatch2): bool =
+  ## An action's regex matches from the start of the text, not necessarily all of it
+  text.find(pattern, m) and m.boundaries.a == 0
+
+proc namesTask(arg: string): bool =
+  ## An ID, a list or range of IDs, or a UUID (8 characters or more)
+  arg.match(re2"\d+(?:[-,]\d+)*") or arg.match(re2"[0-9a-fA-F]{8}(?:-[0-9a-fA-F-]*)?")
 
 proc build_env(s: Settings,
                task: JsonNode): StringTableRef =
@@ -61,7 +70,7 @@ iterator match_actions_label(
   var env = copyEnv(baseenv)
   for act in actions:
     # split in label and file part
-    let splitre = re2"((\S+):\s+)?(.*)"
+    let splitre = re2"(?s)((\S+):\s+)?(.*)"
     var sm = RegexMatch2()
     if text.match(splitre, sm):
       let label = text[sm.group(1)]
@@ -77,7 +86,7 @@ iterator match_actions_label(
       # skip action if file does not match
       env["LAST_MATCH"] = ""
       var fm = RegexMatch2()
-      if file.match(fileregex, fm):
+      if file.matchStart(fileregex, fm):
         for i in 0..<fm.groupsCount:
           let cap = file[fm.group(i)]
           if cap.len == 0:
@@ -119,7 +128,7 @@ iterator match_actions_pure(
   for act in actions:
     let fileregex  = re2(act.regex)
     var fm = RegexMatch2()
-    if text.match(fileregex, fm):
+    if text.matchStart(fileregex, fm):
       env["LAST_MATCH"] = ""
       for i in 0..<fm.groupsCount:
         let cap = text[fm.group(i)]
@@ -133,7 +142,7 @@ iterator match_actions_pure(
     env["ANNOTATION"] = text
 
     # add warning if user specified a labelregex
-    if act.labelregex != "":
+    if act.labelregex notin ["", ".*"]:
       warn.log("labelregex is ignored for actions not targetting annotations")
 
     # skip action if filter-command fails
@@ -220,16 +229,17 @@ proc sortkeys(sortstr: string): seq[tuple[key: string, desc: bool]] =
 
 proc run*(settings: Settings, single = true, interactive = true) =
   # construct taskwarrior filter
-  let context = current_context(settings.taskbin, settings.taskargs)
-  var filters = @[context] & settings.filter
-  if not settings.all:
-    filters &= @[settings.basefilter]
+  # A task asked for by ID or UUID is that task, whatever its status or the context: as in taskwarrior
+  var filters = settings.filter
+  if not settings.all and not settings.filter.anyIt(it.namesTask):
+    let context = current_context(settings.taskbin, settings.taskargs)
+    filters = @[context] & filters & @[settings.basefilter]
 
   # get json result from taskwarrior
   let json = settings.taskbin.json(settings.taskargs, filters)
 
   # find matching actions
-  var actionables = settings.find_actionable_items(json, single=single)
+  var actionables = settings.find_actionable_items(json, mode=settings.command, single=single)
 
   # sort actionables
   let sortkeys = sortkeys(settings.sort)
@@ -294,6 +304,10 @@ proc run*(settings: Settings, single = true, interactive = true) =
   # perform selected action(s)
   let res = exec_all(selected)
   if res.exitCode != 0:
-    error.log("Command \"", selected[res.num], "\" failed with exit code: ", res.exitCode)
+    # never print the environment here: it can hold tokens and passwords
+    let failed = selected[res.num]
+    error.log("Command failed with exit code ", res.exitCode, ": ", failed.cmd)
+    error.log("  on: ", failed.env["ANNOTATION"])
+    quit(res.exitCode)
   else:
     info.log(res.num, " commands executed.")

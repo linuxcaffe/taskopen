@@ -1,3 +1,20 @@
+In this fork (linuxcaffe/taskopen), since 2.0.4
+
+  - taskopen.rc: ready-made rules for nb:, ledger:, url: and file: annotations.
+  - scripts/ledger-show: the hledger transaction a "ledger:" annotation names.
+  - Actions in the config file take priority over the built-in ones.
+  - A labelregex matches the whole label; a regex matches from the start of the text.
+  - A task given by ID or UUID is found whatever its status or the context; -A ignores the context.
+  - Fix the modes of an action, which were ignored (all ran as "normal").
+  - A failed command no longer prints the whole environment, and its exit code is passed on.
+  - Built-in commands quote file names, so paths with spaces open.
+  - No crash without a config file and a terminal, nor on Ctrl-D in the menu.
+  - Annotations of several lines work again (2.0.4 called them malformed).
+  - No label warning for actions on other attributes.
+  - Fix the build with current nimble; built files are no longer committed.
+  - ~/.task/config/taskopen.rc is read too.
+  - Tests: make test.
+
 Bugfixes in taskopen 2.0.4
 
   - Removed dependency to libpcre by using nim-regex instead

@@ -1,0 +1,12 @@
+/taskopen
+/pkgroot/
+/*.deb
+/doc/man/*.gz
+__pycache__/
+.pytest_cache/
+
+# written by nimble setup
+nimble.develop
+nimble.paths
+config.nims
+nimbledeps

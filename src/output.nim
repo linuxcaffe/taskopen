@@ -151,7 +151,10 @@ proc menu*(items: openArray[Actionable]): seq[int] =
         stdout.writeline(indent, "   ", line)
 
   stdout.write("Type number(s): ")
-  let answer = readLine(stdin)
+  var answer = ""
+  if not stdin.readLine(answer):   # end of input (Ctrl-D): nothing chosen
+    stdout.write("\n")
+    return
   let maxid  = len(items)
   for ids in answer.split():
     var m = RegexMatch2()

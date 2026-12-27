@@ -144,6 +144,7 @@ overrides, includes/excludes, and filter control.
 
 A special case for `--config` is when the config file does not exist. Taskopen
 will ask the user whether the config file with default values shall be created.
+Without a terminal to ask on, it uses the default values.
 
 For some options, there exists a short variant (`-`) and a long variant (`--`).
 Provided values must be separated by a `:` or `=` when using the short variant.
@@ -193,7 +194,9 @@ Provided values must be separated by a `:` or `=` when using the short variant.
 ## Filter control
 
 `-A/--All`
-: Query all tasks, including completed and deleted tasks.
+: Query all tasks, including completed and deleted tasks, in any context.
+
+A task given by its ID or UUID is always found, whatever its status or the current context.
 
 
 # SUBCOMMANDS

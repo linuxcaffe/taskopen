@@ -52,45 +52,23 @@ install: $(MANFILES_GZ) taskopen
 	cp -r examples/* $(DESTDIR)$(PREFIX)/share/taskopen/examples
 	chmod -R 755 $(DESTDIR)$(PREFIX)/share/taskopen/examples
 
+test: taskopen
+	python3 -m pytest -q tests
+
 clean:
 	rm -f $(MANFILES_GZ)
-	rm taskopen
+	rm -f taskopen
 
-.PHONY: install clean release
-# ---------------------------
-# Packaging (local .deb build)
-# ---------------------------
+.PHONY: install clean release test
 
-PKGNAME   := taskopen
-VERSION   := 1.0.2
-ITERATION := 1
-ARCH      := amd64
-PREFIX    ?= /usr
-DESTDIR   ?=
-
+# A .deb of this build, with fpm (nothing it makes is committed)
 .PHONY: deb clean-deb
 
-deb: clean taskopen
-	@echo "==> staging install into ./pkgroot"
+deb: taskopen
 	rm -rf pkgroot
-	mkdir -p pkgroot
-	$(MAKE) PREFIX=$(PREFIX) DESTDIR=$$(pwd)/pkgroot install
-
-	@echo "==> building .deb with fpm"
-	fpm -s dir -t deb \
-		-n $(PKGNAME) \
-		-v $(VERSION) \
-		--iteration $(ITERATION) \
-		-a $(ARCH) \
-		--license MIT \
-		--maintainer "djp" \
-		--description "taskwarrior task opener helper (fork of taskopen)" \
-		-C pkgroot \
-		.
-
-	@echo "==> done"
-	@ls -al *.deb
+	$(MAKE) PREFIX=$(PREFIX) DESTDIR=$(CURDIR)/pkgroot install
+	fpm -s dir -t deb -n taskopen -v $(patsubst v%,%,$(VERSION)) --iteration 1 --license GPL-2.0 \
+		--description "Act on taskwarrior annotations (fork of taskopen)" -C pkgroot .
 
 clean-deb:
 	rm -rf pkgroot *.deb
-

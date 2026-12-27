@@ -1,8 +1,8 @@
-# TODO This file is untested.
+
 
 # Package
 
-version     = "2.0.0alpha"
+version     = "2.0.4"
 author      = "Johannes Schlatow"
 description = " A companion app for taskwarrior that augments annotation handling."
 license     = "GPLv2"
