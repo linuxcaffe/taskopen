@@ -1,4 +1,4 @@
-% taskopenrc(5) Taskopen User Manual | Version 2.0
+% taskopenrc(5) Taskopen User Manual | Version 2.1
 
 # NAME
 
@@ -6,15 +6,13 @@ taskopenrc - Configuration file for the **taskopen**(1) command
 
 # SYNOPSIS
 
-`~/.taskopenrc`
+`$TASKOPENRC`
 
-`~/.config/taskopen/taskopenrc`
-
-`~/$XDG_CONFIG_HOME/taskopen/taskopenrc`
+`$XDG_CONFIG_HOME/taskopen/taskopenrc`
 
 `~/.task/config/taskopen.rc`
 
-`$TASKOPENRC`
+`~/.taskopenrc`
 
 `taskopen -c /path/to/taskopenrc`
 
@@ -33,9 +31,12 @@ sections, e.g.:
 key=value
 ```
 
+A `#` at the start of a line begins a comment. In a value in double quotes, write `\"` for a
+quote and `\\` for a backslash.
+
 The config file defines the settings and actions for taskopen. Undefined
-settings may be derived from environment variables (e.g. `$EDITOR`). Command
-line arguments always take precedence over the config file and environment
+settings may be derived from environment variables (e.g. `$EDITOR`, unless the
+file sets `EDITOR`). Command line arguments always take precedence over the config file and environment
 variables.
 
 The config file contains three sections specified below: General, Actions and
@@ -45,7 +46,7 @@ CLI.
 ## Section: General
 
 This section defines general (default) settings of taskopen. The following keys
-are available in this section and where already present in the perl version of
+are available in this section and were already present in the perl version of
 taskopen.
 
 ```
@@ -53,9 +54,18 @@ taskopen.
 EDITOR = vim
 path_ext = /usr/share/taskopen/scripts
 taskbin = task
-no_annotation_hook = addnote
+no_annotation_hook = "addnote $ID"
 task_attributes = "priority,project,tags,description"
 ```
+
+`path_ext`
+: a folder added to the `PATH` of every command, for scripts of your own
+
+`task_attributes`
+: the text attributes that commands get as `$TASK_*`
+
+`no_annotation_hook`
+: what to run when the one task asked for has nothing to act on; `""` for nothing
 
 Note that the config file can be used to specify defaults for any command line
 option of taskopen, e.g.:
@@ -93,7 +103,7 @@ taskopen versions:
 ```
 [Actions]
 notes.regex = "Notes"
-notes.command = "$EDITOR $HOME/tasknotes/$UUID.txt"
+notes.command = "$EDITOR \"$HOME/tasknotes/$UUID.txt\""
 ```
 
 Another example shows how to specify commands for editing and deleting
@@ -102,13 +112,20 @@ annotations that reference non-existing files:
 ```
 [Actions]
 edit.regex = ".*"
-edit.command = "raw_edit $ANNOTATION"
-edit.filtercommand = "test ! -e $FILE"
+edit.command = "rawedit $UUID \"$ANNOTATION\""
+edit.filtercommand = "test ! -e \"$FILE\""
 delete.regex = ".*"
 delete.command = "task $UUID denotate -- \"$ANNOTATION\""
-delete.filtercommand = "test ! -e $FILE"
+delete.filtercommand = "test ! -e \"$FILE\""
 ```
 
+It needn't be a link. This one acts on the annotation `call 555-0199 about the roof`:
+
+```
+[Actions]
+call.regex = "(?i)call ([0-9-]+)"
+call.command = "echo \"Dialling $LAST_MATCH\""
+```
 
 Note that taskopen is sensitive to the order in which the actions are specified.
 This order determines the priority with which taskopen tries to apply the actions.
@@ -169,7 +186,35 @@ Yet, any `--config` within an aliases that is used as a default will be ignored.
 Taskopen evaluates the following environment variables to determine default
 settings for some config keys.
 
-* `$TASKOPENRC`: Overrides the default location (`$HOME/.taskopenrc`) of the config file.
+* `$TASKOPENRC`: The config file to use, before any of the default locations.
+* `$EDITOR`: The editor, unless the config file sets one.
+
+# THE RULES IN TASKOPEN.RC
+
+The `taskopen.rc` that comes with this fork (`tw -I taskopen` puts it in
+`~/.task/config`, and never overwrites yours) has these actions, in this order.
+Labels count in capitals too. Those marked _any_ are only offered by `taskopen any`.
+
+| Action      | Annotation                    | What it does                          |
+| :---------- | :---------------------------- | :------------------------------------ |
+| `nb-folder` | `nb: notebook:folder/`        | lists the folder                      |
+| `nb`        | `nb: notebook:note.md`        | shows the note                        |
+| `nb-bare`   | `nb: note.md`                 | shows it, from the notebook tasknotes |
+| `nb-edit`   | `nb: notebook:note.md`        | edits the note (_any_)                |
+| `nb-web`    | `nb: notebook:note.md`        | opens it in nb-web (_any_)            |
+| `ledger`    | `ledger: Payee 2026-12-01`    | shows the hledger transaction         |
+| `url`       | `https://...` in any text     | opens the browser                     |
+| `www`       | `www....` in any text         | opens the browser                     |
+| `file`      | `file: /path/to/it`           | opens the file                        |
+| `path`      | a path, with any label        | opens it, if it exists                |
+| `file-edit` | a path, with any label        | edits the file (_any_)                |
+
+`ledger` runs `ledger-show`, which finds the payee's transaction of that day, or else the
+nearest within 31 days, and says so.
+
+Each needs its program (**nb**, **hledger**, **xdg-open**); the others work without it. The
+built-in actions _files_ and _notes_ are switched off there.
+
 
 # MIGRATION
 
@@ -180,7 +225,7 @@ settings only need to be converted into lower case.
 | Taskopen 1.x config variable | Taskopen 2.0 config variable |
 | :--------------------------- | :----------------------------|
 | `EDITOR`                     | `EDITOR`                     |
-| `TASK_BIN`                   | `task_bin`                   |
+| `TASK_BIN`                   | `taskbin`                    |
 | `PATH_EXT`                   | `path_ext`                   |
 | `DEBUG`                      | `--debug`                    |
 | `NO_ANNOTATION_HOOK`         | `no_annotation_hook`         |
@@ -198,7 +243,9 @@ settings only need to be converted into lower case.
 
 # CREDITS & COPYRIGHTS
 
-Copyright (C) 2010 - 2022, J. Schlatow
+Copyright (C) 2010 - 2025, J. Schlatow
+
+This is the fork by linuxcaffe, which follows J. Schlatow's taskopen and adds to it (see **NEWS**).
 
 Taskopen is distributed under the GNU General Public License. See
 *http://www.opensource.org/licenses/gpl-2.0.php* for more information.
@@ -209,18 +256,21 @@ Please also refer to the **AUTHORS** file for a list of contributors.
 
 **taskopen**(1)
 
-For more information regarding taskopen, see the following:
+This fork
 
-The official site and code repository at
+:   *\<https://github.com/linuxcaffe/taskopen\>*
+
+The original
 
 :   *\<https://codeberg.org/jschlatow/taskopen/\>*
 
-The wiki at
+Its wiki
 
 :   *\<https://codeberg.org/jschlatow/taskopen/wiki\>*
 
+
 # REPORTING BUGS
 
-Bugs in taskopen may be reported to the issue-tracker at
+Bugs in this fork may be reported at
 
-:   *\<https://codeberg.org/jschlatow/taskopen/issues\>*
+:   *\<https://github.com/linuxcaffe/taskopen/issues\>*

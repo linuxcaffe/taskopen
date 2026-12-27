@@ -242,7 +242,8 @@ proc parseConfig*(filepath: string): Settings =
     modes: @["batch", "any", "normal"],
     command: OPEN & " \"$LAST_MATCH\"")
 
-  result.editor = EDITOR
+  # $EDITOR as it is now, else the one found when taskopen was built
+  result.editor = if getEnv("EDITOR") != "": getEnv("EDITOR") else: EDITOR
   result.pathExt = PATH_EXT
   result.taskbin = "task"
   result.taskargs = @[]

@@ -27,7 +27,7 @@ Upstream lives at [codeberg.org/jschlatow/taskopen](https://codeberg.org/jschlat
 
 ## The label rules: taskopen.rc
 
-[taskopen.rc](taskopen.rc) has a rule for each of these. Copy it to `~/.task/config/taskopen.rc` and change what you like.
+[taskopen.rc](taskopen.rc) has a rule for each of these. `tw -I taskopen` installs it; otherwise copy it to `~/.task/config/taskopen.rc` and change what you like.
 
 | Annotation | `taskopen ID` | also in `taskopen any ID` |
 |---|---|---|
@@ -42,6 +42,9 @@ A transaction is often dated a few days from its annotation (due date, against t
 `ledger:` shows the payee's nearest one within a month, and says when it isn't the same day.
 
 A rule needs its program: `nb`, `hledger`, `xdg-open`. The others work without it.
+
+**With [tw](https://github.com/linuxcaffe/awesome-taskwarrior)**, `tw 42 open` does the same as `taskopen 42`, and
+`tw 42 open any` offers everything.
 
 **In [vit](https://github.com/linuxcaffe/vit)**, `map o=:!w taskopen %TASKUUID<Return>` in `vitrc` puts it on the `o` key.
 
@@ -139,10 +142,21 @@ In `batch` mode, it executes the first applicable action for all annotations.
 
 # Installation
 
+## With tw
+
+In the [awesome-taskwarrior](https://github.com/linuxcaffe/awesome-taskwarrior) fleet: the program, the rules, the man pages
+and the keyword `open`. It builds taskopen, so it needs git, make and Nim (with nimble).
+
+```bash
+tw -I taskopen
+```
+
+On another computer that shares your `~/.task`, run `taskopen-build` once.
+
 ## Without sudo: taskopen-build
 
-[taskopen-build](taskopen-build) builds this fork and puts `taskopen` and `ledger-show` in `~/.local/bin`. Run it again to update.
-It needs git, make and Nim (with nimble).
+[taskopen-build](taskopen-build) builds this fork and puts `taskopen` and `ledger-show` in `~/.local/bin`, and the man pages in `~/.local/share/man`.
+It needs git, make and Nim (with nimble). Run it again to update.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/linuxcaffe/taskopen/master/taskopen-build | bash

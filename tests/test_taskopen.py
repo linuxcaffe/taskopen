@@ -1,5 +1,6 @@
 """taskopen against made-up tasks in a throwaway HOME: real `task` (and hledger), stand-ins for the rest."""
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -220,3 +221,27 @@ def test_ledger(box):
     assert gone.returncode and 'no transaction for "Nobody"' in gone.stderr
     queued = box.open(box.add('ledger: Rent (Rd 9) 2026-12-01 (queued — run hledger add)'))
     assert '$10' in queued.stdout
+
+
+# ── the package ──
+
+def test_editor_from_the_environment(box):
+    u = box.add('~/plan.txt')
+    (box.home / 'plan.txt').write_text('x')
+    box.env['EDITOR'] = 'ed-stub'
+    r = box.open('any', '--include=file-edit', u)
+    assert r.stdout == f'ed-stub <{box.home}/plan.txt>\n'
+
+
+def test_one_version_everywhere():
+    def grab(name, pattern):
+        return re.search(pattern, (REPO / name).read_text(), re.M).group(1)
+    assert len({grab('taskopen.nimble', r'^version\s*= "(.*)"'), grab('taskopen.meta', r'^version=(.*)'),
+                grab('taskopen.install', r'^VERSION="(.*)"'), grab('taskopen-build', r'^VERSION=(.*)'),
+                grab('NEWS', r'^New in taskopen (\S+)')}) == 1
+
+
+def test_man_page_lists_every_rule():
+    page = (REPO / 'doc/man/taskopenrc.5.md').read_text()
+    for rule in re.findall(r'^([\w-]+)\.command', RULES.read_text(), re.M):
+        assert f'| `{rule}` ' in page

@@ -1,5 +1,8 @@
-In this fork (linuxcaffe/taskopen), since 2.0.4
+New in taskopen 2.1.0 (linuxcaffe's fork), since 2.0.4
 
+  - In awesome-taskwarrior: tw -I taskopen, then tw 42 open.
+  - Man pages brought up to date, with the rules in taskopen.rc.
+  - $EDITOR is honoured; it was the one set when taskopen was built.
   - taskopen.rc: ready-made rules for nb:, ledger:, url: and file: annotations.
   - taskopen-build: builds and installs into ~/.local/bin, without sudo.
   - scripts/ledger-show: the hledger transaction a "ledger:" annotation names.

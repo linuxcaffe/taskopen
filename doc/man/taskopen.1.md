@@ -1,4 +1,4 @@
-% taskopen(1) Taskopen User Manual | Version 2.0
+% taskopen(1) Taskopen User Manual | Version 2.1
 
 # NAME
 
@@ -8,6 +8,8 @@ annotation handling.
 # SYNOPSIS
 
 `taskopen [subcommand] [options] [filter1 filter2 .. filterN]`
+
+`tw [filter] open [subcommand] [options]`
 
 # DESCRIPTION
 
@@ -51,13 +53,13 @@ following format of annotations has been established:
 	label: arbitrary text (e.g. url, file path)
 
 The label part is optional and used for further filtering (e.g. to distinguish
-different actions on the same annotation). Taskopen used the following perl
-regex for this:
+different actions on the same annotation). Taskopen uses the following regular
+expression for this:
 
-	(?:(\S+):\s+)?(.*)
+	((\S+):\s+)?(.*)
 
-The first match is called the _label part_ whereas the second match is the _file part_.
-Taskopen 2.0 allows filtering of both parts via regular expressions.
+The text before the colon is called the _label part_, the rest is the _file part_, whether or
+not it names a file: any text can have a rule. Taskopen allows filtering of both parts via regular expressions.
 
 ### Arbitrary attributes
 
@@ -100,7 +102,8 @@ the command line exist:
 : the last sub-pattern of the regular expression used for filtering
 
 `$TASK_*`
-: any task attribute (e.g. `$TASK_PROJECT`) or UDA
+: a text attribute or UDA of the task (e.g. `$TASK_PROJECT`), if `task_attributes`
+  in the configuration file lists it
 
 `$ARGS`
 : user-defined arguments specified on the taskopen command line
@@ -131,6 +134,9 @@ any mode
 : Taskopen 2.0 introduced an additional _any mode_ similar to normal mode that
   presents the user with all matching actions to choose from instead of only the
   first matching action.
+
+When only one action fits, it is executed without a menu. In the menu, several
+entries can be chosen at once, as in `1 3-5`.
 
 Note that earlier versions of taskopen also supported modes for editing
 annotations and deleting annotations. Since taskopen 2.0, these are implemented
@@ -163,13 +169,13 @@ Provided values must be separated by a `:` or `=` when using the short variant.
 ## Config overrides
 
 `-s=/--sort=key1+,key2-`
-: Changes the default sort order of annotations.
+: Changes the default sort order of annotations (`urgency-,annot`).
 
 `-c=/--config=filepath`
 : Use a different config file.
 
 `-a=/--active-tasks=filter`
-: Changes the filter used by taskopen to determine active tasks.
+: Changes the filter used by taskopen to determine active tasks (`+PENDING`).
 
 `-x=/--execute=cmd`
 : Overrides the command executed by taskopen for every action.
@@ -218,6 +224,55 @@ can be defined in order to provide a short hand for common command line options.
 :  Prints diagnostics (e.g. configured actions, aliases, etc.)
 
 
+# EXAMPLES
+
+`taskopen 42`
+
+:   Act on the annotations of task 42: opens the only one that has a rule, or shows a menu.
+
+`taskopen any 42`
+
+:   Choose from everything that can be done with them, e.g. show a note or edit it.
+
+`taskopen +work project:Garden`
+
+:   The annotations of all pending tasks that match, in the current context.
+
+`taskopen batch --include=url 42`
+
+:   Open all of the task's web addresses.
+
+`taskopen -x='echo "$FILE"' 42`
+
+:   Print the file part instead of opening it.
+
+
+# WITH TW AND VIT
+
+**tw**, the wrapper of awesome-taskwarrior, installs taskopen with `tw -I taskopen`, and
+then has the keyword `open`:
+
+	tw 42 open
+	tw 42 open any
+	tw +work open
+
+As with every keyword of **tw**, it only counts before a command of taskwarrior:
+`tw add open the window` adds a task.
+
+In **vit**(1), this line in `vitrc` puts taskopen on the `o` key:
+
+	map o=:!w taskopen %TASKUUID<Return>
+
+The program itself is built on each computer, by `taskopen-build`. Run that once on
+every other one that shares your `~/.task`.
+
+
+# EXIT STATUS
+
+The exit status of the command, if it failed; 1 for an error of taskopen's own, otherwise 0.
+Having nothing to do ("No actions applicable") is no error.
+
+
 # MIGRATION FROM TASKOPEN 1.x
 
 The following table compares command line arguments of taskopen 1.x with taskopen 2.0.
@@ -238,7 +293,7 @@ in your config file. Moreover, you are able to define aliases for convenience
 | `-N`                         | `--exclude=notes`            |
 | `-f`                         | `--include=files`            |
 | `-F`                         | `--exclude=files`            |
-| `-B`                         | `-f='test ! -e $FILE`        |
+| `-B`                         | `-f='test ! -e "$FILE"'`     |
 | `-t`                         | `--include=text`             |
 | `-T`                         | `--exclude=text`             |
 | `-a`                         | `-a`                         |
@@ -257,21 +312,24 @@ in your config file. Moreover, you are able to define aliases for convenience
 
 # FILES
 
-`~/.taskopenrc`
-
-:   User configuration file - see also **taskopenrc**(5).
-
-`~/.config/taskopen/taskopenrc`
-
-:   Alternative location of user configuration file. Takes precedence over the locations listed above.
-
-`~/$XDG_CONFIG_HOME/taskopen/taskopenrc`
-
-:   Alternative location of user configuration file. Takes precedence over the locations listed above.
+The first of these that exists is the configuration file, see **taskopenrc**(5):
 
 `$TASKOPENRC`
 
-:   If set, the configuration file is loaded from the location specified by the environment variable `$TASKOPENRC`.
+:   If set, this file and no other.
+
+`$XDG_CONFIG_HOME/taskopen/taskopenrc`
+
+:   `~/.config/taskopen/taskopenrc`, unless `$XDG_CONFIG_HOME` says otherwise.
+
+`~/.task/config/taskopen.rc`
+
+:   Where `tw -I taskopen` puts the rules for `nb:`, `ledger:`, `url:` and `file:`
+    annotations, beside the settings of the other extensions.
+
+`~/.taskopenrc`
+
+:   The traditional place.
 
 
 # HISTORY
@@ -292,10 +350,16 @@ in your config file. Moreover, you are able to define aliases for convenience
 
 :   Release of taskopen 2.0.
 
+**late 2026**
+
+:   2.1, of linuxcaffe's fork: rules by label, fixes, and a place in awesome-taskwarrior.
+
 
 # CREDITS & COPYRIGHTS
 
 Copyright (C) 2010 - 2025, J. Schlatow
+
+This is the fork by linuxcaffe, which follows J. Schlatow's taskopen and adds to it (see **NEWS**).
 
 Taskopen is distributed under the GNU General Public License. See
 *http://www.opensource.org/licenses/gpl-2.0.php* for more information.
@@ -305,21 +369,23 @@ Please also refer to the **AUTHORS** file for a list of contributors.
 
 # SEE ALSO
 
-**taskopenrc**(5)
+**taskopenrc**(5), **task**(1), **vit**(1)
 
-For more information regarding taskopen, see the following:
+This fork
 
-The official site and code repository
+:   *\<https://github.com/linuxcaffe/taskopen\>*
+
+The original
 
 :   *\<https://codeberg.org/jschlatow/taskopen/\>*
 
-The wiki at
+Its wiki
 
 :   *\<https://codeberg.org/jschlatow/taskopen/wiki\>*
 
 
 # REPORTING BUGS
 
-Bugs in taskopen may be reported to the issue-tracker at
+Bugs in this fork may be reported at
 
-:   *\<https://codeberg.org/jschlatow/taskopen/issues\>*
+:   *\<https://github.com/linuxcaffe/taskopen/issues\>*

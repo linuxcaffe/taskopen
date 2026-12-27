@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
 # taskopen-build: build taskopen from github.com/linuxcaffe/taskopen into ~/.local/bin (no sudo), with
-# ledger-show beside it, on Linux or Termux. Run it on each station, and again to update: it does nothing
-# when that commit is there. TASKOPEN_REF=branch|tag builds that, TASKOPEN_PREFIX=/somewhere puts it there.
+# ledger-show beside it, on Linux or Termux. Run it once on each station; it does nothing when that version
+# is there. TASKOPEN_REF=branch|tag builds that, TASKOPEN_PREFIX=/somewhere puts it there. The man pages go
+# to share/man, unless tw installed them (tw -I taskopen).
 set -euo pipefail
 
+VERSION=2.1.0
 REPO=${TASKOPEN_REPO:-https://github.com/linuxcaffe/taskopen}
-REF=${TASKOPEN_REF:-master}
+REF=${TASKOPEN_REF:-v$VERSION}
 PREFIX_DIR=${TASKOPEN_PREFIX:-$HOME/.local}
 
 main() {
-    local bin=$PREFIX_DIR/bin c missing=() work sha
+    local bin=$PREFIX_DIR/bin man=$PREFIX_DIR/share/man c missing=() work sha have=
+    [[ -x $bin/taskopen ]] && have=$("$bin/taskopen" version </dev/null || true)
+    if [[ $have == "$REF" ]]; then
+        echo "taskopen $have is in $bin: nothing to do"
+        return 0
+    fi
     for c in git make nim nimble; do command -v "$c" >/dev/null || missing+=("$c"); done
     if (( ${#missing[@]} )); then
         echo "Building taskopen needs: ${missing[*]}" >&2
@@ -18,7 +25,7 @@ main() {
         return 1
     fi
     sha=$(git ls-remote "$REPO" "$REF" | head -1 | cut -c1-7)
-    if [[ -n $sha && -x $bin/taskopen && $("$bin/taskopen" version </dev/null) == *"-g$sha"* ]]; then
+    if [[ -n $sha && $have == *"-g$sha"* ]]; then
         echo "taskopen $sha is in $bin: nothing to do"
         return 0
     fi
@@ -35,6 +42,11 @@ main() {
     fi
     mkdir -p "$bin"
     install -m 755 "$work/src/taskopen" "$work/src/scripts/ledger-show" "$bin/"
+    if [[ ! -f ${TW_TASK_DIR:-$HOME/.task}/docs/man/man1/taskopen.1 ]]; then
+        mkdir -p "$man/man1" "$man/man5"
+        install -m 644 "$work/src/doc/man/taskopen.1" "$man/man1/"
+        install -m 644 "$work/src/doc/man/taskopenrc.5" "$man/man5/"
+    fi
     echo "taskopen $("$bin/taskopen" version </dev/null) is in $bin"
 }
 
