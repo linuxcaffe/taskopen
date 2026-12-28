@@ -37,6 +37,10 @@ Upstream lives at [codeberg.org/jschlatow/taskopen](https://codeberg.org/jschlat
 | `url: https://…`, or an address anywhere in the text | opens the browser | |
 | `file: /path/to/it` | opens the file | edit it in `$EDITOR` |
 | `~/a/path`, with any label or none | opens it, if it exists | edit it in `$EDITOR` |
+| anything at all | | shows it, to edit or delete |
+
+If nothing on the task can be opened, `taskopen ID` gives the list of `taskopen any ID` instead, and a task
+without annotations gets a prompt to add one.
 
 A transaction is often dated a few days from its annotation (due date, against the day the task was done), so
 `ledger:` shows the payee's nearest one within a month, and says when it isn't the same day.
@@ -46,7 +50,10 @@ A rule needs its program: `nb`, `hledger`, `xdg-open`. The others work without i
 **With [tw](https://github.com/linuxcaffe/awesome-taskwarrior)**, `tw 42 open` does the same as `taskopen 42`, and
 `tw 42 open any` offers everything.
 
-**In [vit](https://github.com/linuxcaffe/vit)**, `map o=:!w taskopen %TASKUUID<Return>` in `vitrc` puts it on the `o` key.
+**In [vit](https://github.com/linuxcaffe/vit)**, two lines in `vitrc` put it on `o`, and everything that fits on `O`:
+
+    map o=:!wr taskopen %TASKUUID<Return>
+    map O=:!wr taskopen any %TASKUUID<Return>
 
 ----
 

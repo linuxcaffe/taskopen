@@ -74,7 +74,10 @@ the text attributes that commands get as \f[C]$TASK_*\f[R]
 .TP
 \f[B]\f[CB]no_annotation_hook\f[B]\f[R]
 what to run when the one task asked for has nothing to act on;
-\f[C]\[dq]\[dq]\f[R] for nothing
+\f[C]\[dq]\[dq]\f[R] for nothing.
+In the \f[C]taskopen.rc\f[R] of \f[B]tw\f[R],
+\f[C]taskopen-note $UUID\f[R]: choose from all of the task\[cq]s
+annotations, or add one if it has none
 .PP
 Note that the config file can be used to specify defaults for any
 command line option of taskopen, e.g.:
@@ -321,6 +324,13 @@ T}@T{
 a path, with any label
 T}@T{
 edits the file (\f[I]any\f[R])
+T}
+T{
+\f[C]note\f[R]
+T}@T{
+any annotation
+T}@T{
+shows it, to edit or delete (\f[I]any\f[R])
 T}
 .TE
 .PP

@@ -45,6 +45,9 @@ proc build_env(s: Settings,
 
   result["ARGS"] = s.args
 
+  # a command that runs taskopen again gets the same rules
+  result["TASKOPENRC"] = s.configfile
+
   result["UUID"] = task["uuid"].getStr()
 
   if task.hasKey("id"):
@@ -279,19 +282,16 @@ proc run*(settings: Settings, single = true, interactive = true) =
     return 0
 
   if len(actionables) == 0:
-    warn.log("No actions applicable.")
-
-  var selected: seq[tuple[cmd: string, env: StringTableRef]]
-  if interactive and len(actionables) != 1:
-    # run no annotation hook if len(actionables) == 0
-    if len(actionables) == 0 and settings.noAnnot != "" and len(json) == 1:
+    if interactive and settings.noAnnot != "" and len(json) == 1:
       info.log("Executing no_annotation_hook.")
       if exec_cmd(settings.noAnnot, env=build_env(settings, json[0])) != 0:
         error.log("Failed executing \"", settings.noAnnot, "\".")
-      return
-    elif len(actionables) == 0:
-      return
+    else:
+      warn.log("No actions applicable.")
+    return
 
+  var selected: seq[tuple[cmd: string, env: StringTableRef]]
+  if interactive and len(actionables) != 1:
     # generate menu
     selected = collect(newSeq):
       for i in menu(actionables):

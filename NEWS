@@ -1,3 +1,11 @@
+New in taskopen 2.2.0 (linuxcaffe's fork)
+
+  - taskopen any also offers each annotation itself: it is shown in color, to edit or delete.
+  - A task with nothing to open gets that same list instead of "No actions applicable", and one
+    without annotations a prompt to add one (scripts/taskopen-note, run by the no_annotation_hook).
+  - "No actions applicable" isn't printed when the no_annotation_hook runs.
+  - Commands get $TASKOPENRC, so taskopen run by a rule reads the same rules.
+
 New in taskopen 2.1.0 (linuxcaffe's fork), since 2.0.4
 
   - In awesome-taskwarrior: tw -I taskopen, then tw 42 open.

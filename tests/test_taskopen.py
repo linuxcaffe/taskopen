@@ -1,4 +1,5 @@
 """taskopen against made-up tasks in a throwaway HOME: real `task` (and hledger), stand-ins for the rest."""
+import json
 import os
 import re
 import shutil
@@ -10,6 +11,8 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 BIN = REPO / 'taskopen'
 RULES = REPO / 'taskopen.rc'
+# Every Taskwarrior 2 here: they write annotations differently inside
+TASKS = [t for t in dict.fromkeys([shutil.which('task'), '/usr/local/bin/task', '/usr/bin/task']) if t and Path(t).exists()]
 
 
 class Box:
@@ -21,6 +24,7 @@ class Box:
             self.stub(name, f'printf "{name}"; printf " <%s>" "$@"; echo')
         (home / 'taskrc').write_text(f'data.location={home}/data\nhooks=off\nconfirmation=no\n'
                                      'context.home.read=+home\ncontext.home.write=\n')
+        (home / 'bin' / 'taskopen').symlink_to(BIN)
         self.env = {'HOME': str(home), 'TASKRC': str(home / 'taskrc'), 'LANG': 'C.UTF-8', 'SECRET_TOKEN': 'hunter2',
                     'PATH': f"{home}/bin:{REPO}/scripts:{os.environ['PATH']}",
                     'LEDGER_FILE': str(home / 'test.journal')}
@@ -42,7 +46,8 @@ class Box:
 
     def open(self, *args, rules=None, stdin=''):
         if rules is not None:
-            self.rc.write_text(rules)
+            # without a no_annotation_hook, it would be the built-in one: addnote
+            self.rc.write_text(rules if '[General]' in rules else f'[General]\nno_annotation_hook = ""\n{rules}')
         cfg = [f'-c={self.rc if rules is not None else RULES}']
         return subprocess.run([BIN, *cfg, *args], env=self.env, capture_output=True, text=True, input=stdin)
 
@@ -186,7 +191,10 @@ def test_modes_are_honoured(box):
 ])
 def test_label_rules(box, annotation, expected):
     out = box.open(box.add(annotation)).stdout
-    assert out == (f'{expected}\n' if expected else 'No actions applicable.\n')
+    if expected:
+        assert out == f'{expected}\n'
+    else:   # nothing to open: the annotation itself
+        assert annotation in out and '[e]dit' in out and 'No actions' not in out
 
 
 def test_path_that_exists_under_any_label(box):
@@ -221,6 +229,122 @@ def test_ledger(box):
     assert gone.returncode and 'no transaction for "Nobody"' in gone.stderr
     queued = box.open(box.add('ledger: Rent (Rd 9) 2026-12-01 (queued — run hledger add)'))
     assert '$10' in queued.stdout
+
+
+# ── plain annotations: taskopen-note ──
+
+def export(box, uuid):
+    return json.loads(box.task('rc.verbose=nothing', uuid, 'export').stdout)[0]
+
+
+def texts(box, uuid):
+    return [a['description'] for a in export(box, uuid).get('annotations', [])]
+
+
+def test_any_lists_plain_annotations_beside_the_link(box):
+    u = box.add('https://example.com', 'which blue?')
+    assert box.open(u).stdout == 'xdg-open <https://example.com>\n'
+    out = box.open('any', u, stdin='3\n\n').stdout
+    assert ' 3) note: which blue?' in out and '[e]dit' in out
+    assert texts(box, u) == ['https://example.com', 'which blue?']
+
+
+AWKWARD = ['two', 'two coats', 'project:Home', 'rc.x=1', '/two/ + "q" (due:today) é', 'plan: one\nline two']
+
+
+@pytest.mark.parametrize('n', range(len(AWKWARD)))
+@pytest.mark.parametrize('task', TASKS)
+def test_edit_and_delete_touch_only_that_annotation(box, task, n):
+    (box.home / 'bin' / 'task').symlink_to(task)
+    u = box.add(*AWKWARD, tags=['+keep', 'project:Shed', 'due:2030-01-01', 'wait:2029-01-01'])
+    before = export(box, u)
+    entry = before['annotations'][n]['entry']
+    box.stub('ed-stub', 'printf "new: due:today\\nsecond line\\n" > "$1"')
+    box.env['EDITOR'] = 'ed-stub'
+
+    def note(stdin):
+        return subprocess.run(['taskopen-note', u, entry], env=box.env, input=stdin, capture_output=True, text=True)
+
+    r = note('e\n')
+    assert 'Changed.' in r.stdout, r.stderr
+    after = export(box, u)
+    want = json.loads(json.dumps(before))
+    want['annotations'][n]['description'] = 'new: due:today\nsecond line'
+    for t in (after, want):
+        t.pop('modified'), t.pop('urgency')
+    assert after == want
+
+    assert 'Kept.' in note('d\n\n').stdout and len(texts(box, u)) == len(AWKWARD)
+    assert 'Deleted.' in note('d\ny\n').stdout
+    del want['annotations'][n]
+    after = export(box, u)
+    after.pop('modified'), after.pop('urgency')
+    assert after == want
+    assert note('').returncode == 1   # gone
+
+
+def test_editor_that_fails_or_empties_changes_nothing(box):
+    u = box.add('keep me')
+    box.env['EDITOR'] = 'ed-stub'
+    for body in ('echo x > "$1"; exit 1', ': > "$1"', 'true'):
+        box.stub('ed-stub', body)
+        assert 'changed' in box.open(u, stdin='e\n').stdout.lower()
+        assert texts(box, u) == ['keep me']
+
+
+def test_changed_meanwhile_is_not_overwritten(box):
+    u = box.add('old')
+    box.stub('ed-stub', f'task {u} denotate -- old >/dev/null 2>&1; echo mine > "$1"')
+    box.env['EDITOR'] = 'ed-stub'
+    r = box.open(u, stdin='e\n')
+    assert r.returncode == 0 and 'not saved' in r.stderr and 'mine' in r.stderr
+    assert texts(box, u) == []
+
+
+def test_no_annotations_offers_to_add_one(box):
+    u = box.add()
+    for cmd in ([u], ['any', u]):
+        out = box.open(*cmd, stdin='\n').stdout
+        assert 'No annotations' in out and 'No actions' not in out
+    box.open(u, stdin='project:x due:today\n')
+    assert texts(box, u) == ['project:x due:today']
+
+
+def test_no_loop_when_the_note_rule_is_off(box):
+    u = box.add('plain')
+    r = box.open(u, rules=RULES.read_text().replace('note.modes   = "any"', 'note.modes = ""'))
+    assert r.stdout == 'plain\n'
+
+
+def test_completed_task(box):
+    u = box.add('one')
+    box.task(u, 'done')
+    assert 'Deleted.' in box.open(u, stdin='d\ny\n').stdout
+    t = export(box, u)
+    assert t['status'] == 'completed' and 'annotations' not in t
+
+
+def test_hooks_run_on_an_edit(box):
+    (box.home / 'data/hooks').mkdir(parents=True)
+    h = box.home / 'data/hooks/on-modify.log'
+    h.write_text(f'#!/bin/sh\nread old; read new; echo hit >> {box.home}/hits; echo "$new"\n')
+    h.chmod(0o755)
+    u = box.add('one')
+    rc = box.home / 'taskrc'
+    rc.write_text(rc.read_text().replace('hooks=off', 'hooks=on') + f'hooks.location={h.parent}\n')
+    box.open(u, stdin='d\ny\n')
+    assert (box.home / 'hits').read_text() == 'hit\n'
+
+
+def test_colors_only_on_a_terminal_and_no_escapes_from_the_text(box):
+    u = box.add('see: https://example.org/a #blue \x1b[31mred')
+    entry = export(box, u)['annotations'][0]['entry']
+    plain = subprocess.run(['taskopen-note', u, entry], env=box.env, input='', capture_output=True, text=True).stdout
+    assert '\x1b' not in plain and '#blue' in plain
+    tty = subprocess.run(['script', '-qec', f'taskopen-note {u} {entry}', '/dev/null'], env=box.env, input='\n',
+                         capture_output=True, text=True).stdout
+    assert '\x1b[1;33msee:' in tty and '\x1b[4;36mhttps://example.org/a\x1b[0m' in tty and '\x1b[35m#blue' in tty
+    assert '\x1b[31m' not in tty
 
 
 # ── the package ──

@@ -2,7 +2,7 @@
 
 # Package
 
-version     = "2.1.0"
+version     = "2.2.0"
 author      = "Johannes Schlatow"
 description = " A companion app for taskwarrior that augments annotation handling."
 license     = "GPLv2"

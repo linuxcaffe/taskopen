@@ -65,7 +65,9 @@ task_attributes = "priority,project,tags,description"
 : the text attributes that commands get as `$TASK_*`
 
 `no_annotation_hook`
-: what to run when the one task asked for has nothing to act on; `""` for nothing
+: what to run when the one task asked for has nothing to act on; `""` for nothing.
+  In the `taskopen.rc` of **tw**, `taskopen-note $UUID`: choose from all of the task's
+  annotations, or add one if it has none
 
 Note that the config file can be used to specify defaults for any command line
 option of taskopen, e.g.:
@@ -208,6 +210,7 @@ Labels count in capitals too. Those marked _any_ are only offered by `taskopen a
 | `file`      | `file: /path/to/it`           | opens the file                        |
 | `path`      | a path, with any label        | opens it, if it exists                |
 | `file-edit` | a path, with any label        | edits the file (_any_)                |
+| `note`      | any annotation                | shows it, to edit or delete (_any_)   |
 
 `ledger` runs `ledger-show`, which finds the payee's transaction of that day, or else the
 nearest within 31 days, and says so.

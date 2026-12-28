@@ -259,9 +259,10 @@ then has the keyword `open`:
 As with every keyword of **tw**, it only counts before a command of taskwarrior:
 `tw add open the window` adds a task.
 
-In **vit**(1), this line in `vitrc` puts taskopen on the `o` key:
+In **vit**(1), these lines in `vitrc` put taskopen on `o`, and everything that fits on `O`:
 
-	map o=:!w taskopen %TASKUUID<Return>
+	map o=:!wr taskopen %TASKUUID<Return>
+	map O=:!wr taskopen any %TASKUUID<Return>
 
 The program itself is built on each computer, by `taskopen-build`. Run that once on
 every other one that shares your `~/.task`.
@@ -270,7 +271,8 @@ every other one that shares your `~/.task`.
 # EXIT STATUS
 
 The exit status of the command, if it failed; 1 for an error of taskopen's own, otherwise 0.
-Having nothing to do ("No actions applicable") is no error.
+Having nothing to do is no error: taskopen says "No actions applicable", or runs the
+`no_annotation_hook` (see **taskopenrc**(5)).
 
 
 # MIGRATION FROM TASKOPEN 1.x

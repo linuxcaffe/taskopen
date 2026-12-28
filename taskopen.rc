@@ -7,7 +7,8 @@
 # Manual: man taskopenrc
 
 [General]
-no_annotation_hook = ""
+# Nothing to open: choose from all of the annotations, or add one. "" only says so.
+no_annotation_hook = "taskopen-note $UUID"
 
 [Actions]
 # nb: <notebook>:<note>   a note, in the terminal (a bare "nb:" is a request for one: see nbnotes)
@@ -49,6 +50,11 @@ file-edit.regex         = "(?:~|\\.{0,2})/."
 file-edit.command       = "$EDITOR \"$FILE\""
 file-edit.filtercommand = "test -f \"$FILE\""
 file-edit.modes         = "any"
+
+# any annotation: shows it, to edit or delete
+note.regex   = "(?s).*"
+note.command = "taskopen-note $UUID $ENTRY"
+note.modes   = "any"
 
 # taskopen's own rules, off: `path` replaces files, and annn and nbnotes look after notes
 files.modes = ""

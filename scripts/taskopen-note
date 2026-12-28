@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""taskopen-note: show an annotation, then edit or delete it. taskopen.rc runs it.
+
+  taskopen-note UUID ENTRY   the annotation made at ENTRY (rule "note", in `taskopen any`)
+  taskopen-note UUID         the task has nothing to open (no_annotation_hook): choose from all of
+                             its annotations, or add one if there are none
+
+An edit keeps the annotation's date. Colors: labels, links and #tags, then clog's rules if tw has
+them (section "annotations" in ~/.task/config/clog.rules). NO_COLOR turns them off.
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+
+STAMP = '%Y%m%dT%H%M%SZ'
+TASK = ['task', 'rc.confirmation=no', 'rc.verbose=nothing', 'rc.bulk=0']
+
+
+def load(uuid):
+    r = subprocess.run([*TASK, 'rc.hooks=off', 'rc.json.array=on', uuid, 'export'], stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL, text=True)
+    try:
+        found = json.loads(r.stdout)
+    except ValueError:
+        found = []
+    if len(found) != 1:
+        sys.exit(f'taskopen-note: no task {uuid}')
+    return found[0]
+
+
+def find(task, entry):
+    return next((a for a in task.get('annotations', []) if a['entry'] == entry), None)
+
+
+def replace(uuid, entry, old, new):
+    """Annotation ENTRY becomes NEW, or goes if NEW is None. One write, by date: not a search for its
+    text, which `task denotate` does. The task is read again: it may have changed meanwhile."""
+    task = load(uuid)
+    ann = find(task, entry)
+    if ann is None or ann['description'] != old:
+        return False
+    if new is None:
+        task['annotations'].remove(ann)
+    else:
+        ann['description'] = new
+    for computed in ('id', 'urgency'):
+        task.pop(computed, None)
+    task['modified'] = datetime.now(timezone.utc).strftime(STAMP)
+    if subprocess.run([*TASK, 'import', '-'], input=json.dumps(task), text=True).returncode:
+        return False
+    after = find(load(uuid), entry)
+    return after is None if new is None else after is not None and after['description'] == new
+
+
+def show(text):
+    """Print TEXT, in color on a terminal"""
+    text = re.sub(r'[\x00-\x08\x0b-\x1f\x7f]', '', text)
+    if sys.stdout.isatty() and not os.environ.get('NO_COLOR'):
+        text = re.sub(r'https?://[^\s<>"]+|(?<!\S)#\w[\w-]*|\A[^\s:]+:(?=\s)',
+                      lambda m: '\033[%sm%s\033[0m' % ('4;36' if '://' in m[0] else '35' if m[0][0] == '#'
+                                                       else '1;33', m[0]), text)
+        clog = shutil.which('tw-clog') or os.path.expanduser('~/.task/scripts/tw-clog')
+        if os.access(clog, os.X_OK):
+            r = subprocess.run([clog], input=text + '\n', stdout=subprocess.PIPE, text=True,
+                               env={**os.environ, 'TW_REPORT': 'annotations'})
+            if r.returncode == 0 and r.stdout.strip():
+                text = r.stdout.rstrip('\n')
+    print(text)
+
+
+def ask(question):
+    print(question, end='', flush=True)   # input() would put it on stderr
+    try:
+        return input().strip()
+    except EOFError:
+        print()
+        return ''
+
+
+def edited(text):
+    fd, name = tempfile.mkstemp(prefix='taskopen-note.', suffix='.txt')
+    try:
+        with os.fdopen(fd, 'w') as f:
+            f.write(text + '\n')
+        editor = shlex.split(os.environ.get('EDITOR') or 'vi')
+        if subprocess.run([*editor, name]).returncode:
+            return text
+        with open(name) as f:
+            return f.read().strip()
+    finally:
+        os.unlink(name)
+
+
+def one(uuid, entry):
+    task = load(uuid)
+    ann = find(task, entry)
+    if ann is None:
+        sys.exit('taskopen-note: that annotation is gone')
+    old = ann['description']
+    when = datetime.strptime(entry, STAMP).replace(tzinfo=timezone.utc).astimezone()
+    print(f"\n{task['description']}  ({when:%Y-%m-%d %H:%M})\n")
+    show(old)
+    answer = ask('\n[e]dit   [d]elete   Enter to continue: ').lower()
+    if answer in ('e', 'edit'):
+        new = edited(old)
+        if not new:
+            print('Empty: nothing changed. To remove an annotation, use d.')
+        elif new == old:
+            print('Nothing changed.')
+        elif replace(uuid, entry, old, new):
+            print('Changed.')
+        else:
+            sys.exit(f'taskopen-note: not saved. Your text:\n{new}')
+    elif answer in ('d', 'delete'):
+        if ask('Delete this annotation? [y/N] ').lower() not in ('y', 'yes'):
+            print('Kept.')
+        elif replace(uuid, entry, old, None):
+            print('Deleted.')
+        else:
+            sys.exit('taskopen-note: not deleted')
+
+
+def whole(uuid):
+    task = load(uuid)
+    notes = task.get('annotations', [])
+    if not notes:
+        text = ask(f"{task['description']}\n\nNo annotations. Type one, or Enter to continue: ")
+        if text:
+            sys.exit(subprocess.run([*TASK, uuid, 'annotate', '--', text]).returncode)
+    elif os.environ.get('TASKOPEN_NOTE'):   # `any` had nothing either: the rule "note" is off
+        for a in notes:
+            show(a['description'])
+    else:
+        os.environ['TASKOPEN_NOTE'] = '1'
+        os.execvp('taskopen', ['taskopen', 'any', uuid])
+
+
+if __name__ == '__main__':
+    try:
+        if len(sys.argv) == 3:
+            one(*sys.argv[1:])
+        elif len(sys.argv) == 2 and not sys.argv[1].startswith('-'):
+            whole(sys.argv[1])
+        else:
+            print(__doc__.strip())
+    except KeyboardInterrupt:
+        print()

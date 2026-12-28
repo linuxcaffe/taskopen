@@ -280,12 +280,13 @@ tw +work open
 As with every keyword of \f[B]tw\f[R], it only counts before a command
 of taskwarrior: \f[C]tw add open the window\f[R] adds a task.
 .PP
-In \f[B]vit\f[R](1), this line in \f[C]vitrc\f[R] puts taskopen on the
-\f[C]o\f[R] key:
+In \f[B]vit\f[R](1), these lines in \f[C]vitrc\f[R] put taskopen on
+\f[C]o\f[R], and everything that fits on \f[C]O\f[R]:
 .IP
 .nf
 \f[C]
-map o=:!w taskopen %TASKUUID<Return>
+map o=:!wr taskopen %TASKUUID<Return>
+map O=:!wr taskopen any %TASKUUID<Return>
 \f[R]
 .fi
 .PP
@@ -296,7 +297,9 @@ Run that once on every other one that shares your \f[C]\[ti]/.task\f[R].
 .PP
 The exit status of the command, if it failed; 1 for an error of
 taskopen\[cq]s own, otherwise 0.
-Having nothing to do (\[lq]No actions applicable\[rq]) is no error.
+Having nothing to do is no error: taskopen says \[lq]No actions
+applicable\[rq], or runs the \f[C]no_annotation_hook\f[R] (see
+\f[B]taskopenrc\f[R](5)).
 .SH MIGRATION FROM TASKOPEN 1.x
 .PP
 The following table compares command line arguments of taskopen 1.x with
