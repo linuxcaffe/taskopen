@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# taskopen-build: build taskopen from github.com/linuxcaffe/taskopen into ~/.local/bin (no sudo), with
+# taskopen-build: build taskopen from github.com/linuxcaffe/taskopen into ~/.local/bin (Termux: $PREFIX/bin), no sudo, with
 # ledger-show and taskopen-note beside it, on Linux or Termux. Run it once on each station; it does nothing
 # when that version is there. TASKOPEN_REF=branch|tag builds that, TASKOPEN_PREFIX=/somewhere puts it there. taskopen-note
 # and the man pages (share/man) are left out if tw installed them (tw -I taskopen).
@@ -8,7 +8,11 @@ set -euo pipefail
 VERSION=2.2.0
 REPO=${TASKOPEN_REPO:-https://github.com/linuxcaffe/taskopen}
 REF=${TASKOPEN_REF:-v$VERSION}
-PREFIX_DIR=${TASKOPEN_PREFIX:-$HOME/.local}
+# Termux has its own $PREFIX/bin on PATH, and no ~/.local/bin there
+case ${PREFIX:-} in
+    /data/data/com.termux*) PREFIX_DIR=${TASKOPEN_PREFIX:-$PREFIX} ;;
+    *)                      PREFIX_DIR=${TASKOPEN_PREFIX:-$HOME/.local} ;;
+esac
 
 main() {
     local bin=$PREFIX_DIR/bin man=$PREFIX_DIR/share/man c missing=() work sha have=
